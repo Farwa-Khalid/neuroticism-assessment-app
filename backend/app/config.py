@@ -1,0 +1,41 @@
+"""
+Settings for the integration backend.
+
+Purpose: read the backend's own .env file once, so every other file asks
+this one for settings. Nothing here knows about the RAG engine's logic.
+
+The RAG engine comes from GitHub. sync_rag.py clones it into
+backend/vendor/rag-engine, and every other file uses that folder.
+
+Used by: rag_bridge.py, sync_rag.py and main.py
+"""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+# backend/.env (not committed). Real environment variables win over the file.
+load_dotenv(BACKEND_DIR / ".env")
+
+RAG_REPO_URL = os.getenv(
+    "RAG_REPO_URL",
+    "https://github.com/Farwa-Khalid/RAG-Neuroticism-.git",
+).strip()
+RAG_REPO_BRANCH = os.getenv("RAG_REPO_BRANCH", "main").strip()
+
+# Where the clone lives. Not committed (see .gitignore).
+RAG_LOCAL_DIR = Path(
+    os.getenv("RAG_LOCAL_DIR", "").strip()
+    or BACKEND_DIR / "vendor" / "rag-engine"
+)
+
+# Where the engine looks for the embedding model inside the clone.
+MODEL_SUBPATH = Path("neuroticism_module") / "mpnet_embedder" / "mpnet_embedder"
+
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").strip()
+
+# Turn off the optional hub kernels add-on (blocked by this PC's Windows policy).
+os.environ['USE_HUB_KERNELS'] = 'NO'

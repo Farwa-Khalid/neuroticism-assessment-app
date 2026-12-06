@@ -1,0 +1,9 @@
+# Web layer
+fastapi
+uvicorn[standard]
+python-dotenv
+
+# Needed by the RAG engine (the same packages as the RAG repository)
+numpy
+sentence-transformers
+google-genai
