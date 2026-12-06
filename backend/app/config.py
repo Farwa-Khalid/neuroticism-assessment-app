@@ -17,6 +17,10 @@ from dotenv import load_dotenv
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
+# Do not use the optional "hub kernels" speed add-on of transformers. Some
+# Windows policies block its compiled file, and the RAG engine does not need it.
+os.environ["USE_HUB_KERNELS"] = "NO"
+
 # backend/.env (not committed). Real environment variables win over the file.
 load_dotenv(BACKEND_DIR / ".env")
 
@@ -32,10 +36,7 @@ RAG_LOCAL_DIR = Path(
     or BACKEND_DIR / "vendor" / "rag-engine"
 )
 
-# Where the engine looks for the embedding model inside the clone.
+# The embedding model is too big for GitHub, so it is copied in separately.
 MODEL_SUBPATH = Path("neuroticism_module") / "mpnet_embedder" / "mpnet_embedder"
 
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").strip()
-
-# Turn off the optional hub kernels add-on (blocked by this PC's Windows policy).
-os.environ['USE_HUB_KERNELS'] = 'NO'

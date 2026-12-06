@@ -12,6 +12,7 @@ Used by: sessions.py and main.py (later phases)
 """
 
 import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -39,7 +40,7 @@ def _find_rag_root():
     if not model_dir.exists() or not any(model_dir.iterdir()):
         raise RagNotFoundError(
             "The embedding model is missing (it is too large for GitHub). "
-            "Run: python sync_rag.py (it puts the model in place)."
+            "Run: python sync_rag.py (it downloads the model)."
         )
 
     return root

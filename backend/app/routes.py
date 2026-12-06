@@ -1,0 +1,199 @@
+"""
+Chat routes.
+
+Purpose: the web app talks to the RAG engine only through these routes. No
+assessment logic is written here. The engine decides the questions and keeps
+the evidence. This file only manages sessions, checks input and shapes the
+output. The score comes from scoring.py.
+
+    POST   /api/sessions                      start a conversation
+    GET    /api/sessions/{id}                 messages so far (to restore a page)
+    POST   /api/sessions/{id}/messages        send one answer
+    GET    /api/sessions/{id}/result          final result (only when finished)
+    DELETE /api/sessions/{id}                 end and clear the session
+
+Messages from users are never written to the log, only session ids and counts.
+"""
+
+import logging
+
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import BaseModel, field_validator
+
+from app.rag_bridge import load_engine
+from app.scoring import score_state
+from app.sessions import SessionNotFound, TooManySessions, store
+
+logger = logging.getLogger("assessment")
+
+router = APIRouter(prefix="/api")
+
+MAX_TEXT_LENGTH = 2000
+
+
+class MessageIn(BaseModel):
+    text: str
+
+    @field_validator("text")
+    @classmethod
+    def check_text(cls, value):
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Please type an answer.")
+
+        if len(value) > MAX_TEXT_LENGTH:
+            raise ValueError(f"Please keep your answer under {MAX_TEXT_LENGTH} characters.")
+
+        return value
+
+
+def _short(session_id):
+    return session_id[:6]
+
+
+def _engine():
+    try:
+        return load_engine()
+    except Exception as error:
+        logger.error("Engine unavailable: %s", error)
+        raise HTTPException(
+            status_code=503,
+            detail="The assessment service is not available right now.",
+        )
+
+
+def _session(session_id):
+    try:
+        return store.get(session_id)
+    except SessionNotFound:
+        raise HTTPException(
+            status_code=404,
+            detail="This conversation was not found or has expired. Please start again.",
+        )
+
+
+@router.post("/sessions", status_code=201)
+def start_session():
+    engine = _engine()
+
+    try:
+        state, question = engine["start_conversation"]()
+        session = store.create(state, question)
+    except TooManySessions as error:
+        raise HTTPException(status_code=503, detail=str(error))
+    except Exception:
+        logger.exception("Could not start a conversation")
+        raise HTTPException(status_code=500, detail="Could not start the conversation.")
+
+    logger.info("session %s started", _short(session.session_id))
+
+    return {
+        "session_id": session.session_id,
+        "question": question,
+        "finished": False,
+    }
+
+
+@router.get("/sessions/{session_id}")
+def get_session(session_id: str):
+    session = _session(session_id)
+
+    return {
+        "session_id": session.session_id,
+        "transcript": session.transcript,
+        "finished": session.finished,
+        "safety_pause": session.safety_pause,
+        "reason": session.reason,
+        "turns": session.turns,
+    }
+
+
+@router.post("/sessions/{session_id}/messages")
+def send_message(session_id: str, body: MessageIn):
+    session = _session(session_id)
+    engine = _engine()
+
+    if not session.lock.acquire(blocking=False):
+        raise HTTPException(
+            status_code=409,
+            detail="Your previous answer is still being processed.",
+        )
+
+    try:
+        if session.finished:
+            raise HTTPException(status_code=409, detail="This conversation has ended.")
+
+        try:
+            result = engine["handle_message"](session.state, body.text)
+        except Exception:
+            logger.exception("session %s: the engine failed", _short(session_id))
+            raise HTTPException(
+                status_code=502,
+                detail="Something went wrong while analysing your answer. Please send it again.",
+            )
+
+        result = result or {}
+        session.turns += 1
+        session.transcript.append({"role": "user", "text": body.text})
+
+        for key in ("message", "question"):
+            if result.get(key):
+                session.transcript.append({"role": "bot", "text": result[key]})
+
+        session.safety_pause = bool(result.get("safety_pause"))
+        session.finished = bool(result.get("finished")) or session.safety_pause
+        session.reason = result.get("reason") or ("safety_pause" if session.safety_pause else None)
+
+        overall = score_state(session.state)["overall"]
+
+        logger.info(
+            "session %s: turn %s finished=%s reason=%s",
+            _short(session_id), session.turns, session.finished, session.reason,
+        )
+
+        return {
+            "message": result.get("message"),
+            "question": result.get("question"),
+            "finished": session.finished,
+            "safety_pause": session.safety_pause,
+            "reason": session.reason,
+            "turn": session.turns,
+            "progress": {
+                "turns": session.turns,
+                "constructs_with_evidence": overall["constructs_with_evidence"],
+            },
+        }
+    finally:
+        session.lock.release()
+
+
+@router.get("/sessions/{session_id}/result")
+def get_result(session_id: str):
+    session = _session(session_id)
+
+    if not session.finished:
+        raise HTTPException(status_code=409, detail="The conversation is not finished yet.")
+
+    if session.safety_pause:
+        # No score is produced when the conversation paused for safety.
+        return {
+            "safety_pause": True,
+            "reason": session.reason,
+            "result": None,
+        }
+
+    return {
+        "safety_pause": False,
+        "reason": session.reason,
+        "result": score_state(session.state),
+    }
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+def end_session(session_id: str):
+    if not store.delete(session_id):
+        raise HTTPException(status_code=404, detail="This conversation was not found.")
+
+    logger.info("session %s deleted", _short(session_id))
+    return Response(status_code=204)

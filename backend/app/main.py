@@ -1,13 +1,14 @@
 """
 FastAPI application: the front door of the backend.
 
-Purpose (Phase 2): start the server, allow the React app to call it, and
-report whether the RAG engine is connected. Chat routes arrive in Phase 3.
+Purpose: start the server, allow the React app to call it, report whether
+the RAG engine is connected, and mount the chat routes from routes.py.
 
 Run from the backend folder:
     uvicorn app.main:app --reload --port 8000
 """
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -15,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import FRONTEND_ORIGIN
 from app.rag_bridge import engine_status, load_engine
+from app.routes import router
 
 
 @asynccontextmanager
@@ -29,6 +31,13 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Neuroticism Assessment API", lifespan=lifespan)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
+app.include_router(router)
 
 app.add_middleware(
     CORSMiddleware,

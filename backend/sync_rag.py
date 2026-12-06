@@ -1,34 +1,32 @@
 """
-Fetch (or update) the RAG engine from GitHub, then put the embedding model
-in place.
+Fetch (or update) the RAG engine from GitHub.
 
 Run from the backend folder:
 
     python sync_rag.py
 
-1. Clones the engine from GitHub into backend/vendor/rag-engine
-   (later runs just update it).
-2. Copies the embedding model from the project's own model/mpnet_embedder
-   folder into the clone. If that folder is missing, it downloads the public
-   model (sentence-transformers/all-mpnet-base-v2) from Hugging Face.
+First run: clones the engine from GitHub, then downloads the embedding model
+(sentence-transformers/all-mpnet-base-v2, about 438 MB, from Hugging Face)
+into the clone. The model is too large for GitHub. Later runs only update
+the engine. Nothing is read from any other folder on this computer.
+
+    python sync_rag.py --no-model      skip the model download
 """
 
+import argparse
 import shutil
 import subprocess
 import sys
 
 from app.config import (
-    BACKEND_DIR,
     MODEL_SUBPATH,
     RAG_LOCAL_DIR,
     RAG_REPO_BRANCH,
     RAG_REPO_URL,
 )
 
-MODEL_NAME = "sentence-transformers/all-mpnet-base-v2"
 
-# model/ sits at the project root, next to backend/ and frontend/
-LOCAL_MODEL_DIR = BACKEND_DIR.parent / "model" / "mpnet_embedder"
+MODEL_NAME = "sentence-transformers/all-mpnet-base-v2"
 
 
 def run(command):
@@ -43,28 +41,15 @@ def run(command):
     return result.stdout.strip()
 
 
-def find_model_files(folder):
-    """Return the folder that holds config.json (it may be nested one level)."""
-
-    if (folder / "config.json").exists():
-        return folder
-
-    for child in folder.iterdir():
-        if child.is_dir() and (child / "config.json").exists():
-            return child
-
-    return None
-
-
-def download_model(target):
-    print(f"Downloading {MODEL_NAME} (about 438 MB)...")
-
-    from sentence_transformers import SentenceTransformer
-
-    SentenceTransformer(MODEL_NAME).save(str(target))
-
-
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--no-model",
+        action="store_true",
+        help="Do not download the embedding model.",
+    )
+    args = parser.parse_args()
+
     if shutil.which("git") is None:
         sys.exit("Git is not installed or not on PATH.")
 
@@ -79,22 +64,30 @@ def main():
 
     print("Engine version:", run(["git", "-C", RAG_LOCAL_DIR, "log", "-1", "--oneline"]))
 
-    target = RAG_LOCAL_DIR / MODEL_SUBPATH
+    model_dir = RAG_LOCAL_DIR / MODEL_SUBPATH
 
-    if target.exists() and any(target.iterdir()):
+    if model_dir.exists() and any(model_dir.iterdir()):
         print("Embedding model: found")
         return
 
-    target.mkdir(parents=True, exist_ok=True)
-    source = find_model_files(LOCAL_MODEL_DIR) if LOCAL_MODEL_DIR.exists() else None
+    if args.no_model:
+        print("Embedding model: MISSING (skipped by --no-model).")
+        return
 
-    if source is not None:
-        print("Copying model from", source)
-        shutil.copytree(source, target, dirs_exist_ok=True)
-    else:
-        download_model(target)
+    download_model(model_dir)
+    print("Embedding model: downloaded")
 
-    print("Embedding model: ready")
+
+def download_model(model_dir):
+    """Download the public base model once and save it where the engine looks."""
+
+    print(f"Downloading {MODEL_NAME} (about 438 MB). This can take a few minutes...")
+
+    from sentence_transformers import SentenceTransformer
+
+    model = SentenceTransformer(MODEL_NAME)
+    model_dir.mkdir(parents=True, exist_ok=True)
+    model.save(str(model_dir))
 
 
 if __name__ == "__main__":

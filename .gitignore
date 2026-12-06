@@ -23,8 +23,8 @@ Thumbs.db
 .idea/
 *.log
 
-# Local model files (too big for GitHub)
-model/
-
-# RAG engine clone (fetched by sync_rag.py)
+# RAG engine clone and model (fetched by sync_rag.py)
 backend/vendor/
+
+model/
+backend/state_dump.json
