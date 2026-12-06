@@ -20,6 +20,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, field_validator
 
+from app import ml_model
 from app.rag_bridge import load_engine
 from app.scoring import score_state
 from app.sessions import SessionNotFound, TooManySessions, store
@@ -183,10 +184,16 @@ def get_result(session_id: str):
             "result": None,
         }
 
+    result = score_state(session.state)
+
+    # Separate model. Kept out of the behavioural score on purpose.
+    user_texts = [m["text"] for m in session.transcript if m.get("role") == "user"]
+    result["ml_prediction"] = ml_model.predict(user_texts) or result["ml_prediction"]
+
     return {
         "safety_pause": False,
         "reason": session.reason,
-        "result": score_state(session.state),
+        "result": result,
     }
 
 

@@ -40,7 +40,9 @@ LIMITATIONS = [
     "This is a research prototype. It is not a clinical or diagnostic result.",
     "Questions follow the topics the person raises, so the score describes "
     "what was discussed, not everything about the person.",
-    "Each indicator is rated as present or absent, not by how strong it is.",
+    "Each indicator is rated as present or absent, not by how strong it is. "
+    "Follow-up questions mostly cover things the person already raised, so "
+    "'many indicators' does not mean a high level.",
     "Missing or unclear answers are unknown. They are never counted as low.",
     "A short conversation gives limited evidence.",
 ]
@@ -126,6 +128,26 @@ def _score_construct(name, label, data, turns):
     return result
 
 
+def band_label(mean):
+    """Words for the average share of present indicators. Not an intensity."""
+
+    if mean < 0.34:
+        return "few"
+    if mean < 0.67:
+        return "some"
+    return "many"
+
+
+def confidence_label(constructs_scored, rated_total):
+    """How much evidence stands behind the overall result."""
+
+    if constructs_scored >= 5 and rated_total >= 20:
+        return "fair"
+    if constructs_scored >= 3 and rated_total >= 10:
+        return "moderate"
+    return "limited"
+
+
 def score_state(state):
     """Build the full result from a conversation state. Does not change it."""
 
@@ -144,9 +166,16 @@ def score_state(state):
         if item["status"] in ("scored", "insufficient_evidence")
     ]
 
+    rated_total = sum(
+        item["indicators_present"] + item["indicators_absent"] for item in constructs
+    )
+
     overall = {
         "score": None,
-        "scale": "0-100, share of rated indicators that were present",
+        "band": None,
+        "confidence": confidence_label(len(scored), rated_total),
+        "rated_indicators": rated_total,
+        "scale": "share of rated indicators that were present (not a measure of intensity)",
         "constructs_scored": len(scored),
         "constructs_with_evidence": len(assessed),
         "constructs_total": len(CONSTRUCTS),
@@ -156,6 +185,7 @@ def score_state(state):
     if len(scored) >= MIN_CONSTRUCTS:
         mean = sum(item["level"] for item in scored) / len(scored)
         overall["score"] = round(mean * 100)
+        overall["band"] = band_label(mean)
         overall["note"] = (
             f"Based on {len(scored)} of {len(CONSTRUCTS)} constructs. "
             "The other constructs were not scored."

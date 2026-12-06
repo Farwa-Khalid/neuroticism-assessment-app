@@ -8,3 +8,7 @@ numpy
 sentence-transformers
 google-genai
 httpx
+
+# Separate ML prediction
+scikit-learn
+joblib

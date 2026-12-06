@@ -27,9 +27,21 @@ Use `python -m pip` and `python -m uvicorn` if Windows blocks `pip.exe` or `uvic
 The embedding model (all-mpnet-base-v2) is too large for GitHub. Put its files in
 `model/mpnet_embedder/` at the project root, or let `sync_rag.py` download it.
 
+## Frontend (React + Vite + Tailwind)
+
+```powershell
+cd frontend
+npm install
+npm run dev        # http://localhost:5173 (needs the backend running on port 8000)
+```
+
+`package.json` swaps Rollup and esbuild for their WebAssembly versions, because some
+Windows policies block the compiled ones. Fonts are installed from npm (no external requests).
+
 ## Status
 
 - Phase 1 inspection: done
 - Phase 2 backend skeleton and engine connection: done
 - Phase 3 chat routes, sessions, scoring: in progress
-- Phase 4-6 frontend, integration, deployment: pending
+- Phase 4 frontend (landing page, agreement dialog, chat, results): done
+- Phase 5-6 integration checks, deployment: pending

@@ -40,3 +40,10 @@ RAG_LOCAL_DIR = Path(
 MODEL_SUBPATH = Path("neuroticism_module") / "mpnet_embedder" / "mpnet_embedder"
 
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").strip()
+
+# Separate machine learning model (not part of the behavioural score).
+# Lives in <project>/model/ next to the embedding model. Not committed.
+NEUROTIC_MODEL_PATH = Path(
+    os.getenv("NEUROTIC_MODEL_PATH", "").strip()
+    or BACKEND_DIR.parent / "model" / "neurotic_model.pkl"
+)
