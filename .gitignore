@@ -28,3 +28,4 @@ backend/vendor/
 
 model/
 backend/state_dump.json
+secrets/

@@ -1,9 +1,16 @@
 services:
-  chatbot:                    # a name for this part of your app
-    build: .                  # build the image from the Dockerfile in this folder
-    image: chatbot-test       # name of the image it builds
+  chatbot:
+    build:
+      context: .              # build from this folder (same as before)
+      secrets:
+        - HF_TOKEN            # give the build access to this secret
+    image: chatbot-test
     container_name: chatbot
     ports:
-      - "8000:8000"           # same as -p 8000:8000
+      - "8000:8000"
     env_file:
-      - backend/.env          # same as --env-file: secrets added at run time
+      - backend/.env          # runtime secrets (Gemini key)
+
+secrets:
+  HF_TOKEN:
+    file: ./secrets/hf_token.txt   # where the secret comes from on your PC

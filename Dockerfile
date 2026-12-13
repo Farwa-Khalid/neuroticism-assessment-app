@@ -8,23 +8,49 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
 RUN npm run build
-
 # ============ Stage 2: the final image (Python backend) ============
 FROM python:3.12-slim
 WORKDIR /app
+
+# git is needed to download the RAG engine during the build.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
  && pip install --no-cache-dir -r backend/requirements.txt
 
-# Copy only what the running app needs (not the whole project).
+# Embedding model (public, 438 MB) from Hugging Face, saved to /opt/mpnet.
+# Its own layer: downloaded once, then cached. The download cache is deleted
+# in the SAME step, otherwise it would stay inside the layer.
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-mpnet-base-v2').save('/opt/mpnet')" \
+ && rm -rf /root/.cache/huggingface
+
+# RAG engine from its public GitHub repository.
+ARG RAG_REPO_URL=https://github.com/Farwa-Khalid/RAG-Neuroticism-.git
+ARG RAG_REPO_BRANCH=feature/neuroticism-app-integration
+
+# This small file changes whenever the branch gets a new commit, which makes
+# Docker redo the clone below instead of reusing an old cached copy.
+ADD https://api.github.com/repos/Farwa-Khalid/RAG-Neuroticism-/git/refs/heads/${RAG_REPO_BRANCH} /tmp/rag-version.json
+
+# Download the engine, then link the model to where the engine expects it.
+RUN git clone --depth 1 --branch "$RAG_REPO_BRANCH" "$RAG_REPO_URL" backend/vendor/rag-engine \
+ && mkdir -p backend/vendor/rag-engine/neuroticism_module/mpnet_embedder \
+ && ln -s /opt/mpnet backend/vendor/rag-engine/neuroticism_module/mpnet_embedder/mpnet_embedder
+
+# Your backend code and the ML model (vendor is excluded by .dockerignore).
 COPY backend/ backend/
-COPY model/ model/
+# ML model from your PRIVATE Hugging Face repository.
+# The token is a build secret: available only while this step runs,
+# never saved in the image.
+ARG MODEL_REPO=fk-12/neuroticism-classifier
+RUN --mount=type=secret,id=HF_TOKEN,required=true \
+    HF_TOKEN="$(cat /run/secrets/HF_TOKEN)" \
+    python -c "from huggingface_hub import hf_hub_download; hf_hub_download('$MODEL_REPO', 'neurotic_model.pkl', local_dir='/app/model')"
 
-# Take ONLY the built files from stage 1.
 COPY --from=frontend /frontend/dist /app/frontend/dist
-
-# Tell the backend where the frontend is (read by the code you added).
 ENV FRONTEND_DIST=/app/frontend/dist
 
 WORKDIR /app/backend

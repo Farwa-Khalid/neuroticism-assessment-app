@@ -9,5 +9,7 @@
 # Not needed by the running app
 **/.git
 frontend/dist
-model/mpnet_embedder
+model
 backend/state_dump.json
+backend/vendor
+secrets/
