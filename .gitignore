@@ -29,3 +29,7 @@ backend/vendor/
 model/
 backend/state_dump.json
 secrets/
+
+# Research reports and notes (kept locally, not part of the app)
+reports/
+research_notes/
