@@ -145,24 +145,51 @@ function TopicRow({ item, shown }) {
   );
 }
 
-function MlCard({ model }) {
-  if (!model || model.neurotic_probability == null) return null;
+const ML_BAND_TEXT = {
+  away: "Your writing doesn't closely resemble the essays the model learned from that were labelled as higher in neuroticism.",
+  none: "The model found no clear signal either way.",
+  slight:
+    "Your writing slightly resembles some of the essays the model learned from that were labelled as higher in neuroticism. This is a gentle pointer, not a label.",
+};
+
+// One line that says how the model reading relates to the conversation summary.
+function relationLine(band, overallBand) {
+  if (band === "none") {
+    return "The model had no clear signal, so the conversation summary above is the more informative part.";
+  }
+
+  const sameDirection =
+    (band === "slight" && (overallBand === "many" || overallBand === "some")) ||
+    (band === "away" && overallBand === "few");
+
+  if (sameDirection) {
+    return "Both readings lean the same way here, but both are weak signals.";
+  }
+
+  return "The model and the conversation tell different stories. That is common: the model reads your writing style, while the conversation records the specific patterns you described. Trust the conversation summary more, because you can check it line by line.";
+}
+
+function MlCard({ model, overallBand }) {
+  if (!model || !model.band) return null;
 
   return (
     <section className="mt-8 rounded-3xl border border-ink/10 bg-white p-6 text-sm">
-      <h2 className="font-display text-xl text-ink">Separate model prediction</h2>
+      <h2 className="font-display text-xl text-ink">Separate model reading</h2>
       <p className="mt-2 text-mist">
-        This comes from a different machine learning model. It is not part of the
-        behavioural score above.
+        A machine learning model read everything you typed ({model.words} words) and
+        compared your writing style with essays it was trained on. It does not use the
+        answers above, and the answers above do not use it.
       </p>
-      <p className="mt-3 text-ink">
-        Model output: {Math.round(model.neurotic_probability * 100)}% probability for the
-        "neurotic" class, from {model.words} words of your messages.
+      <p className="mt-4 text-base text-ink">{ML_BAND_TEXT[model.band]}</p>
+      <p className="mt-3 text-mist">
+        How much to trust it: on essays it had never seen, this model was right about 6
+        times in 10. On short conversational sentences it was about as accurate as a coin
+        flip. Treat it as a weak hint only.
       </p>
-      <p className="mt-2 text-mist">
-        Treat this with care. The model reads only the text you typed, and a short
-        conversation gives it very little to work with. It can disagree with the
-        behavioural summary above, and neither is a diagnosis.
+      <p className="mt-3 text-ink">{relationLine(model.band, overallBand)}</p>
+      <p className="mt-3 text-mist">
+        This is a research tool. It can't tell you who you are. If something you wrote
+        feels heavy, talking to someone you trust or a professional can help.
       </p>
     </section>
   );
@@ -263,7 +290,7 @@ export default function Result({ data, safetyMessage, onRestart }) {
         </ul>
       </section>
 
-      <MlCard model={result.ml_prediction} />
+      <MlCard model={result.ml_prediction} overallBand={overall.band} />
 
       <section className="mt-10 border-l-2 border-marigold pl-5 text-sm text-ink">
         <h2 className="font-display text-xl">Limitations</h2>

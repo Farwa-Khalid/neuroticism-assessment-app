@@ -25,8 +25,16 @@ from app.config import MODEL_SUBPATH, NEUROTIC_MODEL_PATH, RAG_LOCAL_DIR
 
 logger = logging.getLogger("assessment")
 
-# Same minimum as the platform: very short text such as "yes" is not scored.
-MIN_WORDS_FOR_ML = 4
+# The model was trained on essays of 33 to 2500 words, so very short text is
+# not scored at all.
+MIN_WORDS_FOR_ML = 50
+
+# Reading bands, taken from the validation notebook (FYP_Model):
+#   - neutral sentences such as "I'm fine" scored up to 0.65
+#   - clearly positive sentences scored 0.28 to 0.31
+# So only values at the ends mean anything, and the middle means "no signal".
+LOW_CUTOFF = 0.35
+HIGH_CUTOFF = 0.65
 
 _lock = threading.Lock()
 _loaded = False
@@ -87,3 +95,31 @@ def predict(user_texts):
     except Exception:
         logger.exception("ML prediction failed")
         return None
+
+
+def build_reading(prediction, topics_with_evidence):
+    """
+    Turn the raw prediction into something safe to show.
+
+    Shown only when the conversation found real evidence for at least one
+    topic. The result is a band, never a "neurotic / non-neurotic" label.
+    The raw probability stays in the data but the page does not print it.
+    """
+
+    if not prediction or topics_with_evidence < 1:
+        return None
+
+    probability = prediction["neurotic_probability"]
+
+    if probability <= LOW_CUTOFF:
+        band = "away"
+    elif probability >= HIGH_CUTOFF:
+        band = "slight"
+    else:
+        band = "none"
+
+    return {
+        "band": band,
+        "words": prediction["words"],
+        "neurotic_probability": probability,
+    }

@@ -188,7 +188,10 @@ def get_result(session_id: str):
 
     # Separate model. Kept out of the behavioural score on purpose.
     user_texts = [m["text"] for m in session.transcript if m.get("role") == "user"]
-    result["ml_prediction"] = ml_model.predict(user_texts) or result["ml_prediction"]
+    result["ml_prediction"] = ml_model.build_reading(
+        ml_model.predict(user_texts),
+        result["overall"]["constructs_with_evidence"],
+    )
 
     return {
         "safety_pause": False,
