@@ -19,6 +19,7 @@ Messages from users are never written to the log, only session ids and counts.
 """
 
 import logging
+import re
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, field_validator
@@ -45,6 +46,11 @@ class MessageIn(BaseModel):
 
         if not value:
             raise ValueError("Please type an answer.")
+
+        # Punctuation or symbols alone (";", "...", "?!") are not an answer.
+        # Letters of any script and numbers count, so Urdu is accepted.
+        if not re.search(r"[^\W_]", value):
+            raise ValueError("Please answer in a few words.")
 
         if len(value) > MAX_TEXT_LENGTH:
             raise ValueError(f"Please keep your answer under {MAX_TEXT_LENGTH} characters.")
