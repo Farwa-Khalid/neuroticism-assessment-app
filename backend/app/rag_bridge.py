@@ -63,11 +63,20 @@ def load_engine():
     # (already loaded by config.py). A .env inside the clone is used if present.
     load_dotenv(root / ".env")
 
-    # Importing chat_service loads the embedding model (a few seconds).
     from rag.assessment.chat_service import (  # noqa: E402
         handle_message,
         start_conversation,
     )
+
+    # The engine loads its embedding model and indexes the knowledge base
+    # on first use. Do it now (main.py calls this at startup), so the
+    # first person to chat does not wait. Never raises: if retrieval is
+    # unavailable the chatbot still works without passages.
+    try:
+        from rag.retrieval.semantic_retriever import warm_up  # noqa: E402
+        warm_up()
+    except ImportError:
+        pass
 
     _engine = {
         "root": root,
