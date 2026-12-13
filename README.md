@@ -40,18 +40,31 @@ Windows policies block the compiled ones. Fonts are installed from npm (no exter
 
 ## Run with Docker (public link)
 
+Every push to `main` runs GitHub Actions (`.github/workflows/ci.yml`): the
+backend tests and the frontend build, then, if both pass, a Docker image is
+built and pushed to `ghcr.io/farwa-khalid/neuroticism-assessment-app`. The
+image is public and holds nothing private: the ML model is downloaded from
+the private Hugging Face repository when the app starts.
+
 Needs Docker Desktop. Two files are not in git and must exist first:
 
 - `backend/.env`: copy `backend/.env.example` and fill in `GEMINI_API_KEY`.
 - `secrets/hf_token.txt`: a Hugging Face read token, the value only
-  (`hf_...`), used at build time to download the model.
+  (`hf_...`), given to the running app to download the ML model.
 
 ```
-docker compose up -d --build     # build and start the app and the tunnel
+docker compose pull              # download the newest image from ghcr.io
+docker compose up -d             # start the app and the tunnel
 docker compose ps                # chatbot should show (healthy)
+docker compose logs chatbot      # should include "Retrieval index built: 92 passages"
 docker compose logs tunnel       # the public https://...trycloudflare.com link
 docker compose down              # stop everything
 ```
+
+To update after a push: wait until all three jobs in the Actions tab are
+green, then run `docker compose pull` and `docker compose up -d` again. To go
+back to an older version, replace `:latest` in `compose.yaml` with that
+version's commit id tag (listed on the package page), then pull and start.
 
 - The app is at http://localhost:8000 on this PC only.
 - The public link changes each time the tunnel container restarts.
