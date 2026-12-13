@@ -1,3 +1,12 @@
+---
+title: Neuroticism Assessment
+emoji: 💬
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 8000
+pinned: false
+---
 # Neuroticism Assessment App
 
 Web app (React + FastAPI) around the RAG neuroticism assessment engine.

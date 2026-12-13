@@ -54,5 +54,12 @@ COPY --from=frontend /frontend/dist /app/frontend/dist
 ENV FRONTEND_DIST=/app/frontend/dist
 
 WORKDIR /app/backend
+
+# Run as a normal user (ID 1000), not root. Hugging Face requires this,
+# and it is a good security habit anywhere.
+RUN useradd -m -u 1000 user
+USER user
+ENV HOME=/home/user
+
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
