@@ -1,6 +1,8 @@
 // All calls to the backend live here. Components never call fetch directly.
 
 export class ApiError extends Error {
+  // status 0 means no answer came back (connection lost or timed out).
+  // The server may still have handled the request.
   constructor(message, status) {
     super(message);
     this.status = status;
@@ -18,19 +20,29 @@ function friendlyDetail(detail) {
   return typeof detail === "string" ? detail : "";
 }
 
-async function request(path, options = {}) {
+async function request(path, { timeoutMs, ...options } = {}) {
   let response;
+
+  // Give up waiting after timeoutMs (if given), so a slow turn cannot
+  // leave the page waiting forever.
+  const controller = new AbortController();
+  const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
     response = await fetch(`/api${path}`, {
       headers: { "Content-Type": "application/json" },
       ...options,
+      signal: controller.signal,
     });
   } catch {
     throw new ApiError(
-      "Cannot reach the server. Please check your connection and try again.",
+      controller.signal.aborted
+        ? "The reply is taking too long."
+        : "Cannot reach the server. Please check your connection and try again.",
       0
     );
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   if (!response.ok) {
@@ -53,10 +65,11 @@ export const startSession = () => request("/sessions", { method: "POST" });
 
 export const getSession = (id) => request(`/sessions/${id}`);
 
-export const sendMessage = (id, text) =>
+export const sendMessage = (id, text, timeoutMs) =>
   request(`/sessions/${id}/messages`, {
     method: "POST",
     body: JSON.stringify({ text }),
+    timeoutMs,
   });
 
 export const getResult = (id) => request(`/sessions/${id}/result`);

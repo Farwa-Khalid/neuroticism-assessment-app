@@ -20,7 +20,7 @@ function Thinking() {
   );
 }
 
-export default function Chat({ messages, progress, sending, error, paused, onSend, onFinish, onEndPaused }) {
+export default function Chat({ messages, progress, sending, slow, error, paused, onSend, onFinish, onEndPaused }) {
   const [text, setText] = useState("");
   const endRef = useRef(null);
 
@@ -111,6 +111,11 @@ export default function Chat({ messages, progress, sending, error, paused, onSen
             </span>
             <div className="rounded-3xl rounded-bl-md bg-white px-5 py-3 shadow-sm">
               <Thinking />
+              {slow && (
+                <p className="mt-1 max-w-xs text-sm text-mist" role="status">
+                  This is taking longer than usual. Please keep this page open.
+                </p>
+              )}
             </div>
           </div>
         )}

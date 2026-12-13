@@ -42,6 +42,9 @@ class Session:
     safety_pause: bool = False
     # True when the person chose to stop while paused. No score is shown.
     ended_in_pause: bool = False
+    # Topics with evidence after the last turn, so a page that lost its
+    # connection mid-turn can catch up from GET /api/sessions/{id}.
+    constructs_with_evidence: int = 0
     reason: str = None
     # Held while a message is being processed, so one session never runs
     # two messages at the same time.

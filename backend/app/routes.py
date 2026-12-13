@@ -110,6 +110,10 @@ def get_session(session_id: str):
         "safety_pause": session.safety_pause,
         "reason": session.reason,
         "turns": session.turns,
+        "progress": {
+            "turns": session.turns,
+            "constructs_with_evidence": session.constructs_with_evidence,
+        },
     }
 
 
@@ -138,7 +142,6 @@ def send_message(session_id: str, body: MessageIn):
             )
 
         result = result or {}
-        session.turns += 1
         session.transcript.append({"role": "user", "text": body.text})
 
         for key in ("message", "question"):
@@ -154,6 +157,11 @@ def send_message(session_id: str, body: MessageIn):
         session.reason = result.get("reason") or ("safety_pause" if session.safety_pause else None)
 
         overall = score_state(session.state)["overall"]
+        session.constructs_with_evidence = overall["constructs_with_evidence"]
+
+        # Counted last: a page that lost its connection mid-turn treats a
+        # higher turn count as "this turn is done and fully saved".
+        session.turns += 1
 
         logger.info(
             "session %s: turn %s finished=%s reason=%s",
