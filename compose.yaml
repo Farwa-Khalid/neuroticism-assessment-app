@@ -1,8 +1,6 @@
 services:
   chatbot:
-    build:
-      context: .
-    image: chatbot-test
+    image: ghcr.io/farwa-khalid/neuroticism-assessment-app:latest   # built and tested by GitHub Actions
     container_name: chatbot
     ports:
       - "127.0.0.1:8000:8000"   # only this PC can use the direct port
