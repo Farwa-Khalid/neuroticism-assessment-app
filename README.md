@@ -1,12 +1,3 @@
----
-title: Neuroticism Assessment
-emoji: 💬
-colorFrom: indigo
-colorTo: blue
-sdk: docker
-app_port: 8000
-pinned: false
----
 # Neuroticism Assessment App
 
 Web app (React + FastAPI) around the RAG neuroticism assessment engine.
@@ -46,6 +37,26 @@ npm run dev        # http://localhost:5173 (needs the backend running on port 80
 
 `package.json` swaps Rollup and esbuild for their WebAssembly versions, because some
 Windows policies block the compiled ones. Fonts are installed from npm (no external requests).
+
+## Run with Docker (public link)
+
+Needs Docker Desktop. Two files are not in git and must exist first:
+
+- `backend/.env`: copy `backend/.env.example` and fill in `GEMINI_API_KEY`.
+- `secrets/hf_token.txt`: a Hugging Face read token, the value only
+  (`hf_...`), used at build time to download the model.
+
+```
+docker compose up -d --build     # build and start the app and the tunnel
+docker compose ps                # chatbot should show (healthy)
+docker compose logs tunnel       # the public https://...trycloudflare.com link
+docker compose down              # stop everything
+```
+
+- The app is at http://localhost:8000 on this PC only.
+- The public link changes each time the tunnel container restarts.
+- Usage limits (`LIMIT_SESSIONS_PER_HOUR`, `LIMIT_MESSAGES_PER_HOUR`,
+  `LIMIT_MESSAGES_PER_DAY`) can be set in `backend/.env`.
 
 ## Status
 
