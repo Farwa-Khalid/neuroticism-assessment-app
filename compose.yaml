@@ -10,14 +10,23 @@ services:
       - "127.0.0.1:8000:8000"   # only this PC can use the direct port
     env_file:
       - backend/.env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]
+      interval: 30s       # check every 30 seconds
+      timeout: 10s        # a check that takes longer counts as failed
+      retries: 3          # unhealthy after 3 failures in a row
+      start_period: 90s   # failures during startup don't count
 
   tunnel:
     image: cloudflare/cloudflared:latest   # ready-made, official image
     container_name: tunnel
     command: tunnel --no-autoupdate --url http://chatbot:8000
     depends_on:
-      - chatbot               # start the app first
-    restart: unless-stopped 
+      chatbot:
+        condition: service_healthy   # wait until the app answers
+    restart: unless-stopped
+
 secrets:
   HF_TOKEN:
     file: ./secrets/hf_token.txt
