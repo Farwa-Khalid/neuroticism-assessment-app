@@ -81,6 +81,9 @@ version's commit id tag (listed on the package page), then pull and start.
 
 - Phase 1 inspection: done
 - Phase 2 backend skeleton and engine connection: done
-- Phase 3 chat routes, sessions, scoring: in progress
+- Phase 3 chat routes, sessions, scoring: done
 - Phase 4 frontend (landing page, agreement dialog, chat, results): done
-- Phase 5-6 integration checks, deployment: pending
+- Phase 5-6 integration checks, deployment: done
+  - Backend tests and frontend build run in GitHub Actions on every push
+  - Docker image published to ghcr.io; runs on this PC with Docker Compose
+  - Public through ngrok, with per-visitor and daily usage limits
