@@ -47,7 +47,7 @@ all_messages = RateLimiter(int(os.getenv("LIMIT_MESSAGES_PER_DAY", "300")), DAY)
 
 def visitor_id(request):
     """
-    Who is asking. Behind a tunnel (ngrok or Cloudflare) every request comes
+    Who is asking. Behind the ngrok tunnel every request comes
     from the tunnel container, so the real address is in X-Forwarded-For.
     The tunnel ADDS the visitor's address at the END of that header. Anything
     before it was sent by the visitor and could be fake, so take the last one.

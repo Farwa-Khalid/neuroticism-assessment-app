@@ -16,15 +16,6 @@ services:
       retries: 3          # unhealthy after 3 failures in a row
       start_period: 90s   # failures during startup don't count
 
-  tunnel:
-    image: cloudflare/cloudflared:latest   # ready-made, official image
-    container_name: tunnel
-    command: tunnel --no-autoupdate --url http://chatbot:8000
-    depends_on:
-      chatbot:
-        condition: service_healthy   # wait until the app answers
-    restart: unless-stopped
-
   ngrok:
     image: ngrok/ngrok:latest
     container_name: ngrok

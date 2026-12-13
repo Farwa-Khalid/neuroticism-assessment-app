@@ -46,20 +46,27 @@ built and pushed to `ghcr.io/farwa-khalid/neuroticism-assessment-app`. The
 image is public and holds nothing private: the ML model is downloaded from
 the private Hugging Face repository when the app starts.
 
-Needs Docker Desktop. Two files are not in git and must exist first:
+Needs Docker Desktop. Three files are not in git and must exist first:
 
 - `backend/.env`: copy `backend/.env.example` and fill in `GEMINI_API_KEY`.
 - `secrets/hf_token.txt`: a Hugging Face read token, the value only
   (`hf_...`), given to the running app to download the ML model.
+- `secrets/ngrok.env`: one line, `NGROK_AUTHTOKEN=...` (from the ngrok
+  dashboard), used only by the ngrok container.
 
 ```
 docker compose pull              # download the newest image from ghcr.io
-docker compose up -d             # start the app and the tunnel
+docker compose up -d             # start the app and ngrok
 docker compose ps                # chatbot should show (healthy)
 docker compose logs chatbot      # should include "Retrieval index built: 92 passages"
-docker compose logs tunnel       # the public https://...trycloudflare.com link
+docker compose logs ngrok        # should show "started tunnel"
 docker compose down              # stop everything
 ```
+
+The public link is https://roast-tightwad-creatable.ngrok-free.dev (ngrok
+free plan). It stays the same after restarts, but works only while this PC is
+on and Docker is running. Visitors first see an ngrok notice page once and
+click **Visit**. The free plan allows 20,000 requests and 1 GB per month.
 
 To update after a push: wait until all three jobs in the Actions tab are
 green, then run `docker compose pull` and `docker compose up -d` again. To go
@@ -67,7 +74,6 @@ back to an older version, replace `:latest` in `compose.yaml` with that
 version's commit id tag (listed on the package page), then pull and start.
 
 - The app is at http://localhost:8000 on this PC only.
-- The public link changes each time the tunnel container restarts.
 - Usage limits (`LIMIT_SESSIONS_PER_HOUR`, `LIMIT_MESSAGES_PER_HOUR`,
   `LIMIT_MESSAGES_PER_DAY`) can be set in `backend/.env`.
 
