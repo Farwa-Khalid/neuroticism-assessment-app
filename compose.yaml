@@ -25,6 +25,17 @@ services:
         condition: service_healthy   # wait until the app answers
     restart: unless-stopped
 
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: ngrok
+    command: http chatbot:8000 --url https://roast-tightwad-creatable.ngrok-free.dev --log stdout
+    env_file:
+      - secrets/ngrok.env     # NGROK_AUTHTOKEN; only this container gets it
+    depends_on:
+      chatbot:
+        condition: service_healthy
+    restart: unless-stopped
+
 secrets:
   HF_TOKEN:
     file: ./secrets/hf_token.txt
