@@ -79,6 +79,35 @@ plan allows 20,000 requests and 1 GB per month.
 
 ## Updating the server
 
+**Automatic nightly update.** Every night at 03:00 Pakistan time (22:00 UTC,
+the server's clock), cron runs [`deploy/update.sh`](deploy/update.sh) on the
+server. It pulls the newest image from ghcr.io, restarts the app only if the
+image changed, and deletes old images so the disk does not fill up. Each run
+is logged in `~/chatbot/update.log`. So after a push, once all three jobs in
+the Actions tab are green, the server installs the new version the next night
+without any action. Use the manual commands below only for an urgent fix.
+
+On the server:
+
+```bash
+crontab -l                      # show the schedule
+tail -20 ~/chatbot/update.log   # what the last runs did
+~/chatbot/update.sh             # update right now
+```
+
+To set it up on a new server, copy the script and add the schedule (PowerShell
+on your PC, then on the server):
+
+```powershell
+scp -i <key> deploy/update.sh ubuntu@<server-ip>:~/chatbot/
+```
+
+```bash
+chmod 700 ~/chatbot/update.sh
+crontab -e    # add this line, then save:
+# 0 22 * * * $HOME/chatbot/update.sh >> $HOME/chatbot/update.log 2>&1
+```
+
 In the commands below, `<key>` is the SSH key file
 (`$HOME\.ssh\chatbot-key.pem`) and `<server-ip>` is the server's public IPv4
 address from the EC2 console. Run them in PowerShell on your PC (prompt
@@ -89,9 +118,9 @@ address from the EC2 console. Run them in PowerShell on your PC (prompt
 
 1. Commit and push to `main`.
 2. Wait until all three jobs in the Actions tab are green.
-3. Update the server:
+3. The nightly update installs it. To update right away instead:
    ```powershell
-   ssh -i <key> ubuntu@<server-ip> 'cd ~/chatbot && docker compose pull && docker compose up -d'
+   ssh -i <key> ubuntu@<server-ip> '~/chatbot/update.sh'
    ```
 
 The app restarts in about 30 to 40 seconds. Conversations in progress are
@@ -101,7 +130,8 @@ lost, because sessions are kept in memory, so update when nobody is chatting.
 copied into the image when GitHub builds it, and a push to the engine's
 repository does not start a build. After pushing the engine, open this
 repository's Actions tab, choose **CI**, then **Run workflow**. When all three
-jobs are green, update the server as above.
+jobs are green, the nightly update installs it (or update right away as
+above).
 
 **A setting or secret changed** (`backend/.env`, `secrets/hf_token.txt`,
 `secrets/ngrok.env`): these files are never in git, so copy the changed file
