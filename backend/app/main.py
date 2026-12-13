@@ -50,3 +50,17 @@ app.add_middleware(
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "assessment-backend", **engine_status()}
+
+
+# Production: also serve the built React app from this server, so one
+# container holds the whole application. Only active when FRONTEND_DIST
+# is set (the Dockerfile sets it); in development Vite serves the frontend.
+import os
+from pathlib import Path
+
+from fastapi.staticfiles import StaticFiles
+
+FRONTEND_DIST = os.getenv("FRONTEND_DIST")
+
+if FRONTEND_DIST and Path(FRONTEND_DIST).is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")

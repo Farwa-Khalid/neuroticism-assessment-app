@@ -1,0 +1,9 @@
+services:
+  chatbot:                    # a name for this part of your app
+    build: .                  # build the image from the Dockerfile in this folder
+    image: chatbot-test       # name of the image it builds
+    container_name: chatbot
+    ports:
+      - "8000:8000"           # same as -p 8000:8000
+    env_file:
+      - backend/.env          # same as --env-file: secrets added at run time

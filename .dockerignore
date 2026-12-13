@@ -1,0 +1,13 @@
+# Secrets: never put these in an image
+**/.env
+
+# Rebuilt inside the container, or Windows-only
+**/.venv
+**/node_modules
+**/__pycache__
+
+# Not needed by the running app
+**/.git
+frontend/dist
+model/mpnet_embedder
+backend/state_dump.json
