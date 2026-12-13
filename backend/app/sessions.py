@@ -37,7 +37,11 @@ class Session:
     transcript: list = field(default_factory=list)
     turns: int = 0
     finished: bool = False
+    # True while the engine has paused the assessment for safety. The
+    # session stays open so the person can continue after the pause.
     safety_pause: bool = False
+    # True when the person chose to stop while paused. No score is shown.
+    ended_in_pause: bool = False
     reason: str = None
     # Held while a message is being processed, so one session never runs
     # two messages at the same time.

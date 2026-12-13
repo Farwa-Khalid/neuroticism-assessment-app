@@ -20,7 +20,7 @@ function Thinking() {
   );
 }
 
-export default function Chat({ messages, progress, sending, error, onSend, onFinish }) {
+export default function Chat({ messages, progress, sending, error, paused, onSend, onFinish, onEndPaused }) {
   const [text, setText] = useState("");
   const endRef = useRef(null);
 
@@ -73,11 +73,11 @@ export default function Chat({ messages, progress, sending, error, onSend, onFin
         </div>
         <button
           type="button"
-          onClick={onFinish}
+          onClick={paused ? onEndPaused : onFinish}
           disabled={sending}
           className="rounded-full border border-white/30 px-4 py-2 text-sm font-medium transition hover:bg-white hover:text-ink disabled:opacity-40"
         >
-          Finish and see summary
+          {paused ? "End conversation" : "Finish and see summary"}
         </button>
       </header>
 
@@ -116,6 +116,17 @@ export default function Chat({ messages, progress, sending, error, onSend, onFin
         )}
         <div ref={endRef} />
       </div>
+
+      {paused && (
+        <div role="status" className="mb-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-medium">The assessment is paused.</p>
+          <p className="mt-1">
+            Please reach out to someone you trust or one of the services above. You can
+            write here whenever you are ready; after a short break you will be asked
+            whether to continue or stop. You can also end the conversation now.
+          </p>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="px-2 pb-2 text-sm text-red-700">

@@ -10,6 +10,9 @@ output. The score comes from scoring.py.
     GET    /api/sessions/{id}                 messages so far (to restore a page)
     POST   /api/sessions/{id}/messages        send one answer
     GET    /api/sessions/{id}/result          final result (only when finished)
+
+A safety pause keeps the session open (finished stays False) so the person
+can continue later. Stopping during a pause finishes it without a score.
     DELETE /api/sessions/{id}                 end and clear the session
 
 Messages from users are never written to the log, only session ids and counts.
@@ -142,8 +145,12 @@ def send_message(session_id: str, body: MessageIn):
             if result.get(key):
                 session.transcript.append({"role": "bot", "text": result[key]})
 
+        # A safety pause does not end the session: the engine keeps it open,
+        # shows support, and later asks whether to continue or stop.
+        was_paused = session.safety_pause
         session.safety_pause = bool(result.get("safety_pause"))
-        session.finished = bool(result.get("finished")) or session.safety_pause
+        session.finished = bool(result.get("finished"))
+        session.ended_in_pause = session.finished and was_paused
         session.reason = result.get("reason") or ("safety_pause" if session.safety_pause else None)
 
         overall = score_state(session.state)["overall"]
@@ -176,8 +183,8 @@ def get_result(session_id: str):
     if not session.finished:
         raise HTTPException(status_code=409, detail="The conversation is not finished yet.")
 
-    if session.safety_pause:
-        # No score is produced when the conversation paused for safety.
+    if session.ended_in_pause:
+        # No score is produced when the person stopped during a safety pause.
         return {
             "safety_pause": True,
             "reason": session.reason,

@@ -41,6 +41,9 @@ export default function App() {
   const [error, setError] = useState("");
   const [resultData, setResultData] = useState(null);
   const [safetyMessage, setSafetyMessage] = useState("");
+  // True while the assessment is paused for safety. The chat stays open so
+  // the person can come back and choose to continue or stop.
+  const [paused, setPaused] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
 
   // Each new screen starts at the top of the page.
@@ -62,6 +65,7 @@ export default function App() {
         setSessionId(saved);
         setMessages(session.transcript);
         setProgress((old) => ({ ...old, turns: session.turns }));
+        setPaused(Boolean(session.safety_pause) && !session.finished);
         if (session.finished) {
           await showResult(saved);
         } else {
@@ -116,8 +120,12 @@ export default function App() {
       setProgress(reply.progress);
 
       if (reply.finished) {
-        setSafetyMessage(reply.safety_pause ? reply.message || "" : "");
+        // Stopping during a pause ends without a score; keep the goodbye text.
+        setSafetyMessage(paused ? reply.message || "" : "");
+        setPaused(false);
         await showResult(sessionId);
+      } else {
+        setPaused(Boolean(reply.safety_pause));
       }
       return true;
     } catch (problem) {
@@ -140,6 +148,21 @@ export default function App() {
     }
   }
 
+  // While paused the engine does not accept "exit" until it has asked whether
+  // to continue, so ending is done here: close the session, show no score.
+  async function handleEndPaused() {
+    try {
+      await api.endSession(sessionId);
+    } catch {
+      // The session may already be gone. Nothing else to do.
+    }
+    forget();
+    setSessionId(null);
+    setPaused(false);
+    setResultData({ safety_pause: true, reason: "safety_pause", result: null });
+    setScreen("result");
+  }
+
   async function handleRestart() {
     if (sessionId) {
       try {
@@ -153,6 +176,7 @@ export default function App() {
     setMessages([]);
     setResultData(null);
     setSafetyMessage("");
+    setPaused(false);
     setError("");
     setScreen("landing");
   }
@@ -186,8 +210,10 @@ export default function App() {
           progress={progress}
           sending={sending}
           error={error}
+          paused={paused}
           onSend={handleSend}
           onFinish={() => handleSend("exit", { silent: true })}
+          onEndPaused={handleEndPaused}
         />
       )}
 
