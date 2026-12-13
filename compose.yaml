@@ -2,14 +2,14 @@ services:
   chatbot:
     build:
       context: .
-      secrets:
-        - HF_TOKEN
     image: chatbot-test
     container_name: chatbot
     ports:
       - "127.0.0.1:8000:8000"   # only this PC can use the direct port
     env_file:
       - backend/.env
+    secrets:
+      - HF_TOKEN              # run time: the app reads /run/secrets/HF_TOKEN
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]

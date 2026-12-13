@@ -24,8 +24,11 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
 # Embedding model (public, 438 MB) from Hugging Face, saved to /opt/mpnet.
 # Its own layer: downloaded once, then cached. The download cache is deleted
 # in the SAME step, otherwise it would stay inside the layer.
+# chmod: the files are saved by root as "only root may read", but the app
+# runs as a normal user, so everyone must be allowed to read them.
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-mpnet-base-v2').save('/opt/mpnet')" \
- && rm -rf /root/.cache/huggingface
+ && rm -rf /root/.cache/huggingface \
+ && chmod -R a+rX /opt/mpnet
 
 # RAG engine from its public GitHub repository.
 ARG RAG_REPO_URL=https://github.com/Farwa-Khalid/RAG-Neuroticism-.git
@@ -40,15 +43,12 @@ RUN git clone --depth 1 --branch "$RAG_REPO_BRANCH" "$RAG_REPO_URL" backend/vend
  && mkdir -p backend/vendor/rag-engine/neuroticism_module/mpnet_embedder \
  && ln -s /opt/mpnet backend/vendor/rag-engine/neuroticism_module/mpnet_embedder/mpnet_embedder
 
-# Your backend code and the ML model (vendor is excluded by .dockerignore).
+# Your backend code (vendor is excluded by .dockerignore).
 COPY backend/ backend/
-# ML model from your PRIVATE Hugging Face repository.
-# The token is a build secret: available only while this step runs,
-# never saved in the image.
-ARG MODEL_REPO=fk-12/neuroticism-classifier
-RUN --mount=type=secret,id=HF_TOKEN,required=true \
-    HF_TOKEN="$(cat /run/secrets/HF_TOKEN)" \
-    python -c "from huggingface_hub import hf_hub_download; hf_hub_download('$MODEL_REPO', 'neurotic_model.pkl', local_dir='/app/model')"
+
+# The ML model is PRIVATE, so it is NOT in this image: the image only holds
+# public things and can safely be public. The app downloads the model into
+# /app/model when it starts, with a token given at run time (compose.yaml).
 
 COPY --from=frontend /frontend/dist /app/frontend/dist
 ENV FRONTEND_DIST=/app/frontend/dist
@@ -57,7 +57,9 @@ WORKDIR /app/backend
 
 # Run as a normal user (ID 1000), not root. Hugging Face requires this,
 # and it is a good security habit anywhere.
-RUN useradd -m -u 1000 user
+RUN useradd -m -u 1000 user \
+ && mkdir -p /app/model \
+ && chown user /app/model          # the app saves the downloaded model here
 USER user
 ENV HOME=/home/user
 

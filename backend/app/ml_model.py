@@ -18,10 +18,17 @@ Used by: routes.py (result route)
 """
 
 import logging
+import os
 import threading
 import warnings
 
-from app.config import MODEL_SUBPATH, NEUROTIC_MODEL_PATH, RAG_LOCAL_DIR
+from app.config import (
+    HF_TOKEN_FILE,
+    MODEL_REPO,
+    MODEL_SUBPATH,
+    NEUROTIC_MODEL_PATH,
+    RAG_LOCAL_DIR,
+)
 
 logger = logging.getLogger("assessment")
 
@@ -42,6 +49,41 @@ _classifier = None
 _embedder = None
 
 
+def _hf_token():
+    """The Hugging Face token: the HF_TOKEN variable, or the secret file."""
+
+    token = os.getenv("HF_TOKEN", "").strip()
+
+    if not token and HF_TOKEN_FILE.is_file():
+        token = HF_TOKEN_FILE.read_text(encoding="utf-8").strip()
+
+    return token or None
+
+
+def _download_model():
+    """
+    Fetch the model from the private Hugging Face repository. Used when the
+    file is missing, as in the Docker image, which must not contain it.
+    """
+
+    token = _hf_token()
+
+    if not token:
+        logger.warning("ML model file not found and no Hugging Face token; prediction is off")
+        return False
+
+    from huggingface_hub import hf_hub_download
+
+    hf_hub_download(
+        MODEL_REPO,
+        NEUROTIC_MODEL_PATH.name,
+        local_dir=NEUROTIC_MODEL_PATH.parent,
+        token=token,
+    )
+    logger.info("ML model downloaded")
+    return True
+
+
 def _load():
     global _loaded, _classifier, _embedder
 
@@ -52,8 +94,7 @@ def _load():
         _loaded = True  # try once; a failure is remembered, not retried
 
         try:
-            if not NEUROTIC_MODEL_PATH.exists():
-                logger.warning("ML model file not found; prediction is off")
+            if not NEUROTIC_MODEL_PATH.exists() and not _download_model():
                 return
 
             import joblib

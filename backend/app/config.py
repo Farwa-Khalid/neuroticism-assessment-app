@@ -47,3 +47,10 @@ NEUROTIC_MODEL_PATH = Path(
     os.getenv("NEUROTIC_MODEL_PATH", "").strip()
     or BACKEND_DIR.parent / "model" / "neurotic_model.pkl"
 )
+
+# If the model file is missing (for example in the Docker container), it is
+# downloaded from this PRIVATE Hugging Face repository on first use. The token
+# is never part of the image: it is read at run time, from HF_TOKEN or from
+# the file Docker Compose mounts as a secret.
+MODEL_REPO = os.getenv("MODEL_REPO", "fk-12/neuroticism-classifier").strip()
+HF_TOKEN_FILE = Path(os.getenv("HF_TOKEN_FILE", "/run/secrets/HF_TOKEN").strip())

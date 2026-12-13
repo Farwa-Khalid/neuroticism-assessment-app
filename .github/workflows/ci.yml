@@ -61,8 +61,6 @@ jobs:
         with:
           context: .
           push: true
-          secrets: |
-            HF_TOKEN=${{ secrets.HF_TOKEN }}
           tags: |
             ghcr.io/farwa-khalid/neuroticism-assessment-app:latest
             ghcr.io/farwa-khalid/neuroticism-assessment-app:${{ github.sha }}
