@@ -1,16 +1,23 @@
 services:
   chatbot:
     build:
-      context: .              # build from this folder (same as before)
+      context: .
       secrets:
-        - HF_TOKEN            # give the build access to this secret
+        - HF_TOKEN
     image: chatbot-test
     container_name: chatbot
     ports:
-      - "8000:8000"
+      - "8000:8000"           # still reachable on your PC for testing
     env_file:
-      - backend/.env          # runtime secrets (Gemini key)
+      - backend/.env
 
+  tunnel:
+    image: cloudflare/cloudflared:latest   # ready-made, official image
+    container_name: tunnel
+    command: tunnel --no-autoupdate --url http://chatbot:8000
+    depends_on:
+      - chatbot               # start the app first
+    restart: unless-stopped 
 secrets:
   HF_TOKEN:
-    file: ./secrets/hf_token.txt   # where the secret comes from on your PC
+    file: ./secrets/hf_token.txt
