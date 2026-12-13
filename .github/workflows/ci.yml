@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]      # every push to main
+  pull_request:           # every pull request
+  workflow_dispatch:      # a "Run workflow" button in the Actions tab
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend   # every "run" starts in backend/
+    steps:
+      - uses: actions/checkout@v5          # copy your repo onto the runner
+      - uses: actions/setup-python@v6      # install Python
+        with:
+          python-version: "3.12"           # same as the Docker image
+      - name: Install test packages
+        run: pip install fastapi httpx python-dotenv
+      - name: Scoring tests
+        run: python test_scoring.py
+      - name: ML reading tests
+        run: python test_ml.py
+      - name: Route tests
+        run: python test_routes.py
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24                 # same as the Docker image
+      - run: npm ci
+      - run: npm run build                 # fails if the React code has errors
+
+  image:
+    needs: [backend-tests, frontend-build]   # only after both jobs pass
+    if: github.event_name != 'pull_request'  # publish only from main, never from a PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write                        # allowed to push to ghcr.io
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3  # the BuildKit builder (needed for build secrets)
+
+      - uses: docker/login-action@v3         # like "docker login", done for you
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6    # like "docker build" + "docker push"
+        with:
+          context: .
+          push: true
+          secrets: |
+            HF_TOKEN=${{ secrets.HF_TOKEN }}
+          tags: |
+            ghcr.io/farwa-khalid/neuroticism-assessment-app:latest
+            ghcr.io/farwa-khalid/neuroticism-assessment-app:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
