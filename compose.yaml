@@ -7,7 +7,7 @@ services:
     image: chatbot-test
     container_name: chatbot
     ports:
-      - "8000:8000"           # still reachable on your PC for testing
+      - "127.0.0.1:8000:8000"   # only this PC can use the direct port
     env_file:
       - backend/.env
 

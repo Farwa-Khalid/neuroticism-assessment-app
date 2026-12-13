@@ -21,10 +21,11 @@ Messages from users are never written to the log, only session ids and counts.
 import logging
 import re
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, field_validator
 
 from app import ml_model
+from app import limits
 from app.rag_bridge import load_engine
 from app.scoring import score_state
 from app.sessions import SessionNotFound, TooManySessions, store
@@ -84,7 +85,13 @@ def _session(session_id):
 
 
 @router.post("/sessions", status_code=201)
-def start_session():
+def start_session(request: Request):
+    if not limits.new_sessions.allow(limits.visitor_id(request)):
+        raise HTTPException(
+            status_code=429,
+            detail="You have started several conversations recently. Please try again in an hour.",
+        )
+
     engine = _engine()
 
     try:
@@ -124,8 +131,21 @@ def get_session(session_id: str):
 
 
 @router.post("/sessions/{session_id}/messages")
-def send_message(session_id: str, body: MessageIn):
+def send_message(session_id: str, body: MessageIn, request: Request):
     session = _session(session_id)
+
+    if not limits.visitor_messages.allow(limits.visitor_id(request)):
+        raise HTTPException(
+            status_code=429,
+            detail="You have sent many messages in the last hour. Please take a short break and try again later.",
+        )
+
+    if not limits.all_messages.allow("all"):
+        raise HTTPException(
+            status_code=429,
+            detail="The chatbot has reached its daily limit. Please come back tomorrow.",
+        )
+
     engine = _engine()
 
     if not session.lock.acquire(blocking=False):
