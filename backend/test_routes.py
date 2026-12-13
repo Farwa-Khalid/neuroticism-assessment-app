@@ -14,6 +14,13 @@ from app.sessions import SessionStore
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app import limits
+
+# The real limits (5 new sessions per hour) would stop this test, which
+# starts many sessions. Give the test its own, larger limits.
+limits.new_sessions = limits.RateLimiter(1000, limits.HOUR)
+limits.visitor_messages = limits.RateLimiter(1000, limits.HOUR)
+limits.all_messages = limits.RateLimiter(1000, limits.DAY)
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("assessment").setLevel(logging.CRITICAL)
@@ -56,9 +63,14 @@ def fake_handle(state, text):
     state["constructs"]["worry"]["detected"] = True
     state["constructs"]["worry"]["frequency"] = f"often {conversation['n']}"
 
+    # A safety pause keeps the conversation open; "STOP" then ends it.
     if "SAFETY" in text:
-        return {"finished": True, "safety_pause": True, "reason": "safety_pause",
+        return {"finished": False, "safety_pause": True, "reason": "safety_pause",
                 "message": "Please reach out for support.", "question": None}
+
+    if "STOP" in text:
+        return {"finished": True, "safety_pause": False, "reason": "stopped",
+                "message": "Take care.", "question": None}
 
     if conversation["n"] >= 3:
         return {"finished": True, "safety_pause": False, "reason": "completed",
@@ -134,7 +146,10 @@ check("different ids", a["session_id"] != b["session_id"])
 # --- safety pause -----------------------------------------------------
 _, s = start()
 safety = client.post(f"/api/sessions/{s['session_id']}/messages", json={"text": "SAFETY"}).json()
-check("safety flagged", safety["safety_pause"] and safety["finished"])
+check("safety pauses but stays open", safety["safety_pause"] and not safety["finished"])
+check("no result during pause 409", client.get(f"/api/sessions/{s['session_id']}/result").status_code == 409)
+stopped = client.post(f"/api/sessions/{s['session_id']}/messages", json={"text": "STOP"}).json()
+check("stopping during pause ends it", stopped["finished"])
 safety_result = client.get(f"/api/sessions/{s['session_id']}/result").json()
 check("safety: no result", safety_result["result"] is None and safety_result["safety_pause"] is True)
 
@@ -174,6 +189,13 @@ check("capacity 503", client.post("/api/sessions").status_code == 503)
 clock[0] = 11.0
 check("expired session 404", client.get(f"/api/sessions/{x['session_id']}").status_code == 404)
 check("room again after expiry", client.post("/api/sessions").status_code == 201)
+
+# Usage limits: 2 allowed, the 3rd refused, other visitors counted separately.
+limiter = limits.RateLimiter(2, limits.HOUR)
+check("limit allows 1st", limiter.allow("a"))
+check("limit allows 2nd", limiter.allow("a"))
+check("limit refuses 3rd", not limiter.allow("a"))
+check("other visitor still allowed", limiter.allow("b"))
 
 print(f"\n{passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)
