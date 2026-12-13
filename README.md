@@ -46,7 +46,10 @@ built and pushed to `ghcr.io/farwa-khalid/neuroticism-assessment-app`. The
 image is public and holds nothing private: the ML model is downloaded from
 the private Hugging Face repository when the app starts.
 
-Needs Docker Desktop. Three files are not in git and must exist first:
+The app runs on an AWS EC2 server (t3.small, Ubuntu 24.04, Docker, 2 GB
+swap) in `~/chatbot`, with the same `compose.yaml` and the three files below.
+It can also run on any PC with Docker Desktop. Three files are not in git and
+must exist first:
 
 - `backend/.env`: copy `backend/.env.example` and fill in `GEMINI_API_KEY`.
 - `secrets/hf_token.txt`: a Hugging Face read token, the value only
@@ -64,18 +67,77 @@ docker compose down              # stop everything
 ```
 
 The public link is https://roast-tightwad-creatable.ngrok-free.dev (ngrok
-free plan). It stays the same after restarts, but works only while this PC is
-on and Docker is running. Visitors first see an ngrok notice page once and
-click **Visit**. The free plan allows 20,000 requests and 1 GB per month.
+free plan). It stays the same after restarts, but works only while the server
+is running. The ngrok address can be online from one place at a time, so stop
+it on any other machine (`docker compose down`) before starting it elsewhere.
+Visitors first see an ngrok notice page once and click **Visit**. The free
+plan allows 20,000 requests and 1 GB per month.
 
-To update after a push: wait until all three jobs in the Actions tab are
-green, then run `docker compose pull` and `docker compose up -d` again. To go
-back to an older version, replace `:latest` in `compose.yaml` with that
-version's commit id tag (listed on the package page), then pull and start.
-
-- The app is at http://localhost:8000 on this PC only.
+- On the machine running it, the app is at http://localhost:8000 only.
 - Usage limits (`LIMIT_SESSIONS_PER_HOUR`, `LIMIT_MESSAGES_PER_HOUR`,
   `LIMIT_MESSAGES_PER_DAY`) can be set in `backend/.env`.
+
+## Updating the server
+
+In the commands below, `<key>` is the SSH key file
+(`$HOME\.ssh\chatbot-key.pem`) and `<server-ip>` is the server's public IPv4
+address from the EC2 console. Run them in PowerShell on your PC (prompt
+`PS C:\...>`). If you are already logged in to the server (prompt
+`ubuntu@ip-...:~$`), run only the part inside the quotes.
+
+**App code changed** (backend or frontend):
+
+1. Commit and push to `main`.
+2. Wait until all three jobs in the Actions tab are green.
+3. Update the server:
+   ```powershell
+   ssh -i <key> ubuntu@<server-ip> 'cd ~/chatbot && docker compose pull && docker compose up -d'
+   ```
+
+The app restarts in about 30 to 40 seconds. Conversations in progress are
+lost, because sessions are kept in memory, so update when nobody is chatting.
+
+**RAG engine changed** (the `RAG-Neuroticism-` repository): the engine is
+copied into the image when GitHub builds it, and a push to the engine's
+repository does not start a build. After pushing the engine, open this
+repository's Actions tab, choose **CI**, then **Run workflow**. When all three
+jobs are green, update the server as above.
+
+**A setting or secret changed** (`backend/.env`, `secrets/hf_token.txt`,
+`secrets/ngrok.env`): these files are never in git, so copy the changed file
+yourself, then restart:
+
+```powershell
+scp -i <key> backend/.env ubuntu@<server-ip>:~/chatbot/backend/
+ssh -i <key> ubuntu@<server-ip> 'cd ~/chatbot && docker compose up -d --force-recreate'
+```
+
+For a token file, copy it to `~/chatbot/secrets/` instead.
+
+**`compose.yaml` changed**: commit and push it, then copy it and apply:
+
+```powershell
+scp -i <key> compose.yaml ubuntu@<server-ip>:~/chatbot/
+ssh -i <key> ubuntu@<server-ip> 'cd ~/chatbot && docker compose up -d'
+```
+
+**Going back to an older version**: on the package page (GitHub profile, then
+Packages), copy the commit id tag of the last version that worked. On the
+server, replace `:latest` with that tag in `~/chatbot/compose.yaml`
+(`nano compose.yaml`; Ctrl+O saves, Ctrl+X exits), then run
+`docker compose up -d`.
+
+**Monthly maintenance**: log in to the server and run
+`sudo apt update && sudo apt upgrade -y`, then `sudo reboot`. Docker starts by
+itself and brings the app and ngrok back within about a minute.
+
+**SSH stops connecting** ("Connection timed out"): the home internet address
+has probably changed. In the EC2 console, edit the instance's security group
+and set the port 22 rule's source to **My IP** again.
+
+**Credits**: the AWS Free plan account closes when its credits run out or
+after 6 months, so check Cost and usage on the console home page regularly
+and download the study data before then.
 
 ## Status
 
@@ -85,5 +147,5 @@ version's commit id tag (listed on the package page), then pull and start.
 - Phase 4 frontend (landing page, agreement dialog, chat, results): done
 - Phase 5-6 integration checks, deployment: done
   - Backend tests and frontend build run in GitHub Actions on every push
-  - Docker image published to ghcr.io; runs on this PC with Docker Compose
+  - Docker image published to ghcr.io; runs on an AWS EC2 server with Docker Compose
   - Public through ngrok, with per-visitor and daily usage limits
